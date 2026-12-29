@@ -435,6 +435,20 @@ body.scrolled .wordmark{color:var(--ink);text-shadow:none}
 [data-theme="dark"] body.scrolled .wordmark{color:#fff}
 .hero .kicker{background:transparent;padding:0;border-radius:0;color:#D8EC9A;
  text-shadow:0 1px 12px rgb(6 40 63/.8),0 1px 3px rgb(6 40 63/.9)}
+
+/* Vertical PPT pager v2 (29 Dec forced swipe): browser owns
+   horizontal only (touch-action pan-x), JS owns vertical finger-follow
+   clamped to exactly one slide. No native vertical momentum exists to
+   skip screens; inner remainder driven manually, then page. */
+@media(max-width:767px){
+ html{scroll-behavior:auto;overscroll-behavior:none}
+ body{overscroll-behavior:none}
+ .ppt-slide,.ax-screen,[data-slide]{touch-action:pan-x}
+ .slide-body{overscroll-behavior:contain}
+ input,select,textarea,summary,img,figure,.gal-strip,.review-rail,.svc{touch-action:pan-x}
+ input[type=range]{touch-action:none}
+ .site-header,.dock,.pill{touch-action:pan-x}
+}
 </style></head>
 <body class="on-hero" data-ax-tokens="v1" data-picture-stroke="v1" data-reviews-min7="v1">
 <header class="site-header"><a class="wordmark" href="#hero" aria-label="Home Renew 360 — back to home">Home Renew 360</a>
@@ -619,59 +633,99 @@ body.scrolled .wordmark{color:var(--ink);text-shadow:none}
   document.addEventListener("click", (e) => {
     if (e.target.closest(interactive)) return;
     if (!e.target.closest(".ppt-slide,.ax-screen,[data-slide]")) return;
+    if (window.axSuppressClick && window.axSuppressClick()) return;
     if (getSelection()?.toString()) return;
     advance(1);
   });
   const pictureOrigin = (t) => !!t?.closest?.("img,picture,figure,.svc,.gal-strip figure,.review-rail figure");
-  /* PPT swipe lock below; tap advance above. */
-
-  /* PPT swipe lock (29 Dec): one vertical swipe = exactly one
-     slide, smooth exact landing, never half/multiple. Inner remainder
-     scrolls first; at its boundary the pager finger-follows clamped
-     to the single next/prev slide, then settles exact and locks. */
+  /* Vertical PPT pager v2 (29 Dec): forced swipe skipped
+     multiple screens because native momentum + inner overscroll
+     chaining escaped preventDefault, and behavior:"auto" inherited
+     CSS smooth. Now touch-action:pan-x gives JS the vertical axis:
+     no native momentum. Finger-follow clamped to the single next/
+     prev slide, inner remainder first (manual), exact settle,
+     settle lock consumes any touch started during landing. */
   const mq = matchMedia("(max-width:767px)");
-  let gest = null, settleLock = false;
+  let gest = null, settling = false, consumed = false, suppressClick = 0, landedAt = 0;
   const nearest = () => slides.reduce((b,s,i)=>
     Math.abs(s.offsetTop-scrollY)<Math.abs(slides[b].offsetTop-scrollY)?i:b,0);
-  const settle = (i) => { settleLock = true; cur = i;
-    scrollTo({top: slides[i].offsetTop, behavior: reduced?"auto":"smooth"});
-    setTimeout(()=>{ settleLock=false; }, reduced?60:560); };
+  const instant = (top) => scrollTo({top, behavior:"instant"});
+  function settle(i) {
+    i = Math.max(0, Math.min(slides.length - 1, i)); cur = i;
+    const top = slides[i].offsetTop, from = scrollY, dist = top - from;
+    document.documentElement.style.scrollSnapType = "none";
+    if (reduced || Math.abs(dist) < 2) { instant(top); landedAt = performance.now();
+      document.documentElement.style.scrollSnapType = ""; return; }
+    settling = true;
+    const t0 = performance.now(), dur = Math.min(460, Math.max(230, Math.abs(dist) * 0.42));
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      instant(from + dist * e);
+      if (k < 1) requestAnimationFrame(step);
+      else { instant(top); settling = false; landedAt = performance.now();
+        document.documentElement.style.scrollSnapType = ""; }
+    };
+    requestAnimationFrame(step);
+  }
   document.addEventListener("touchstart", (e) => {
-    if (!mq.matches || settleLock || e.touches.length!==1) { gest=null; return; }
-    if (e.target.closest("dialog,.site-header,.dock,.pill,[data-no-advance]")) { gest=null; return; }
-    const t=e.touches[0], idx=nearest();
-    gest={x:t.clientX,y:t.clientY,t:performance.now(),idx,mode:null,dir:0};
+    if (!mq.matches) return;
+    if (settling || performance.now() - landedAt < 280) { consumed = true; gest = null; return; }
+    if (e.touches.length !== 1) { gest = null; return; }
+    if (e.target.closest("dialog,[data-no-advance],input[type=range]")) { gest = null; return; }
+    const t = e.touches[0], idx = nearest(), base = slides[idx].offsetTop;
+    if (Math.abs(scrollY - base) > 2) instant(base);
+    document.documentElement.style.scrollSnapType = "none";
+    gest = {x:t.clientX, y:t.clientY, lastY:t.clientY, lastT:performance.now(),
+      idx, base, mode:null, dir:0, pageDy:0, vel:0, moved:0};
   }, {passive:true});
   document.addEventListener("touchmove", (e) => {
     if (!mq.matches) return;
-    if (settleLock) { e.preventDefault(); return; }
-    if (!gest || e.touches.length!==1) return;
-    const t=e.touches[0], dx=t.clientX-gest.x, dy=t.clientY-gest.y;
+    if (consumed || settling) { e.preventDefault(); return; }
+    if (!gest || e.touches.length !== 1) return;
+    const t = e.touches[0], dx = t.clientX - gest.x, dy = t.clientY - gest.y;
     if (!gest.mode) {
-      if (Math.abs(dx)<8 && Math.abs(dy)<8) return;
-      if (Math.abs(dx)>Math.abs(dy)) { gest.mode="x"; return; }
-      gest.dir = dy<0?1:-1;
-      gest.mode = canScroll(bodyOf(slides[gest.idx]), gest.dir) ? "inner" : "page";
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.2) { gest.mode = "x"; return; }
+      gest.mode = "y"; gest.dir = dy < 0 ? 1 : -1;
     }
-    if (gest.mode!=="page") return;
+    if (gest.mode !== "y") return;
     e.preventDefault();
-    const from=slides[gest.idx].offsetTop;
-    const to=slides[Math.max(0,Math.min(slides.length-1,gest.idx+gest.dir))].offsetTop;
-    const target=Math.max(Math.min(from,to),Math.min(Math.max(from,to),from-dy));
-    scrollTo({top:target,behavior:"auto"});
+    const now = performance.now(), dt = Math.max(1, now - gest.lastT);
+    let delta = gest.lastY - t.clientY;
+    gest.vel = gest.vel * 0.6 + (delta / dt) * 0.4;
+    gest.lastY = t.clientY; gest.lastT = now;
+    gest.moved += Math.abs(delta);
+    /* inner remainder first, driven manually (no chaining momentum) */
+    const el = bodyOf(slides[gest.idx]);
+    if (delta > 0) { const room = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
+      const use = Math.min(delta, room); el.scrollTop += use; delta -= use; }
+    else if (delta < 0) { const room = Math.max(0, el.scrollTop);
+      const use = Math.max(delta, -room); el.scrollTop += use; delta -= use; }
+    if (!delta) return;
+    gest.pageDy += delta;
+    /* direction locked: back out to base allowed, opposite slide never */
+    gest.pageDy = gest.dir > 0 ? Math.max(0, gest.pageDy) : Math.min(0, gest.pageDy);
+    const prev = slides[Math.max(0, gest.idx - 1)].offsetTop;
+    const next = slides[Math.min(slides.length - 1, gest.idx + 1)].offsetTop;
+    const target = Math.max(prev, Math.min(next, gest.base + gest.pageDy));
+    gest.pageDy = target - gest.base;
+    instant(target);
   }, {passive:false});
-  const endGest=(e)=>{
-    if(!gest) return; const g=gest; gest=null;
-    if(g.mode!=="page") { cur=nearest(); return; }
-    const t=e.changedTouches?.[0]; if(!t) return settle(g.idx);
-    const dy=t.clientY-g.y, dt=Math.max(1,performance.now()-g.t);
-    const fling=Math.abs(dy)/dt>0.45 && Math.abs(dy)>24;
-    settle(Math.abs(dy)>56||fling ? g.idx+g.dir : g.idx);
+  const endGest = (e) => {
+    if (consumed) { consumed = false; return; }
+    if (!gest) return; const g = gest; gest = null;
+    if (g.mode !== "y") { document.documentElement.style.scrollSnapType = "";
+      cur = nearest(); return; }
+    if (g.moved > 10) suppressClick = Date.now() + 400;
+    const fling = Math.abs(g.vel) > 0.45 && Math.abs(g.pageDy) > 24 &&
+      Math.sign(g.vel) === g.dir;
+    settle(Math.abs(g.pageDy) > 56 || fling ? g.idx + g.dir : g.idx);
   };
   document.addEventListener("touchend", endGest, {passive:true});
   document.addEventListener("touchcancel", endGest, {passive:true});
   window.axPictureOrigin = pictureOrigin;
-  window.axGoSlide = go;
+  window.axGoSlide = (i) => mq.matches ? settle(i) : go(i);
+  window.axSuppressClick = () => Date.now() < suppressClick;
 })();
 </script>
 <script>
