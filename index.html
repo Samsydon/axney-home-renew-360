@@ -350,6 +350,24 @@ body.scrolled .wordmark{background:#00365A}
 .hero figure.media-card>figcaption{background:linear-gradient(transparent 16%,rgb(6 40 63/.42) 50%,rgb(6 40 63/.90) 80%)}
 .hero h1,.hero .lede{text-shadow:0 1px 14px rgb(6 40 63/.45)}
 }
+
+/* Taste/chrome: header backed off-hero (FAQ text was under
+   transparent header), FAQ pill rows fill space, pills yield book form
+   (covered submit), sub-CTAs palette secondary terra, never dock green. */
+:root{--btn-sub-bg:#B85C38;--btn-sub-fg:#FFFFFF}
+[data-theme="dark"]{--btn-sub-bg:#D98A5F;--btn-sub-fg:#10222E}
+.btn-sub{background:var(--btn-sub-bg);color:var(--btn-sub-fg)}
+.btn-sub-outline{background:transparent;color:var(--btn-sub-bg);box-shadow:inset 0 0 0 2px var(--btn-sub-bg)}
+[data-theme="dark"] .btn-sub-outline{color:#E8A87C;box-shadow:inset 0 0 0 2px #D98A5F}
+body.scrolled .site-header{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);box-shadow:0 1px 0 var(--hairline)}
+.slide-body{scroll-padding-top:12px;scroll-padding-bottom:124px}
+.faq{display:flex;flex-direction:column;gap:10px;margin-top:auto}
+.faq details{background:var(--surface-2);border:0;border-radius:18px;padding:2px 16px;box-shadow:var(--shadow)}
+.faq summary{min-height:56px;padding:10px 2px}
+.faq details p{padding:0 2px 14px}
+body.on-book .pill,body.on-book [data-back-to-top]{visibility:hidden}
+#book .slide-body{padding-bottom:36px}
+#estimator .result{margin-top:auto}
 </style></head>
 <body data-ax-tokens="v1" data-picture-stroke="v1" data-reviews-min7="v1">
 <header class="site-header"><div class="wordmark">Home Renew 360</div>
@@ -417,7 +435,7 @@ body.scrolled .wordmark{background:#00365A}
 </select></div></div>
 <div class="result" aria-live="polite"><span>Planning range</span><b id="estOut">$8,064 – $12,096</b>
 <p>From Home Renew 360&rsquo;s published 2025 material guide. A range to plan with, never a quote. Your written price comes after the free inspection.</p></div>
-<button class="btn btn-cta" type="button" id="estBook">Use this range in my booking</button>
+<button class="btn btn-sub" data-sub-cta type="button" id="estBook">Use this range in my booking</button>
 </div></section>
 
 <section class="ppt-slide" id="tools" data-slide data-section-name="Tools" data-interactive data-taste="453">
@@ -436,7 +454,7 @@ body.scrolled .wordmark{background:#00365A}
 <p class="lede">Tap in order, up to 6. Your ranked plan prefills the booking.</p>
 <div class="chips" id="planChips"></div>
 <div class="result" aria-live="polite"><span>Your 360 Plan</span><b id="planOut" style="font-size:1.05rem">Nothing ranked yet</b><p id="planMeta">Add priorities to build the plan.</p></div>
-<button class="btn btn-cta" type="button" id="planBook">Book with this plan</button></div>
+<button class="btn btn-sub" data-sub-cta type="button" id="planBook">Book with this plan</button></div>
 </div></section>
 
 <section class="ppt-slide" id="process" data-slide data-section-name="Process">
@@ -465,11 +483,11 @@ body.scrolled .wordmark{background:#00365A}
 <option>Full roof replacement</option><option>Tile roof</option><option>Shingle roof</option><option>Flat / TPO roof</option><option>Metal roof</option><option>Leak repair</option><option>Gutters</option><option>Solar + roof</option></select></div>
 <div class="field"><label for="fNotes">Plan notes</label><textarea class="input" id="fNotes" rows="2" placeholder="Your estimator range and 360 Plan land here"></textarea></div>
 <label class="consent"><input type="checkbox" id="fConsent"><span>I consent to Home Renew 360 contacting me about this inspection by phone, text or email.</span></label>
-<button class="btn btn-cta" type="submit">Request free inspection</button>
+<button class="btn btn-sub" data-sub-cta type="submit">Request free inspection</button>
 <p class="lede" id="formMsg" aria-live="polite"></p>
 </form>
 <div class="card"><h3>Ask a question first</h3><div class="field"><label for="qText">Your question</label><textarea class="input" id="qText" rows="2"></textarea></div>
-<button class="btn secondary" type="button" id="qBtn">Send question</button></div>
+<button class="btn btn-sub-outline" type="button" id="qBtn">Send question</button></div>
 </div></section>
 
 <section class="ppt-slide" id="contact" data-slide data-section-name="Contact">
@@ -640,11 +658,15 @@ $('#qBtn').onclick=()=>{if(!$('#qText').value.trim()){toast('Write your question
 toast('Question noted. Preview only: nothing sent yet.');$('#qText').value=''};
 
 const slides=$$('[data-slide]');
+let curSlideId='hero',subCtaVisible=false;
+function dockSync(){$('#dock').style.visibility=(curSlideId==='book'||curSlideId==='hero'||subCtaVisible)?'hidden':'visible'}
+const subIo=new IntersectionObserver(es=>{subCtaVisible=es.some(en=>en.isIntersecting&&en.target.closest('#estimator,#tools'));dockSync()},{threshold:.6});
+$$('#estimator [data-sub-cta],#tools [data-sub-cta]').forEach(el=>subIo.observe(el));
 const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;
-const i=slides.indexOf(en.target);document.body.classList.toggle('scrolled',i>0);document.body.classList.toggle('on-hero',en.target.id==='hero');
+const i=slides.indexOf(en.target);curSlideId=en.target.id;document.body.classList.toggle('scrolled',i>0);document.body.classList.toggle('on-hero',en.target.id==='hero');document.body.classList.toggle('on-book',en.target.id==='book');
 $('#sectionPill').hidden=i===0;$('#pillName').textContent=en.target.dataset.sectionName;
 $('#pillPct').textContent=Math.round((i+1)/slides.length*100)+'%';
-$('#topBtn').hidden=i<1;$('#dock').style.visibility=(en.target.id==='book'||en.target.id==='hero')?'hidden':'visible';
+$('#topBtn').hidden=i<1;dockSync();
 en.target.querySelectorAll('.reveal').forEach(r=>r.classList.add('in'))}),{rootMargin:'-45% 0px -45% 0px',threshold:0});
 slides.forEach(s=>io.observe(s));
 $('#topBtn').onclick=()=>slides[0].scrollIntoView({behavior:'smooth'});
