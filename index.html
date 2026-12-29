@@ -383,7 +383,7 @@ body.scrolled .wordmark{background:#00365A}
 body .site-header,body.scrolled .site-header{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;border:0}
 .site-header .wordmark{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;cursor:pointer}
 @media(max-width:767px){
- html{scroll-snap-type:y mandatory}
+ html{scroll-snap-type:y proximity}
  .ppt-slide{scroll-snap-align:start}
  .ppt-slide:not(.hero){padding-top:calc(var(--header-safe-top) + 8px)}
  .slide-body{scroll-padding-top:16px}
@@ -393,6 +393,16 @@ body .site-header,body.scrolled .site-header{background:transparent;backdrop-fil
  body.on-book [data-back-to-top]{visibility:visible;bottom:calc(10px + env(safe-area-inset-bottom))}
 }
 @media(min-width:768px){.ppt-slide:not(.hero){padding-top:92px}}
+/* Smooth swipe anywhere: native vertical scroll only, never fought.
+   Proximity snap aligns settle; inner bodies chain overscroll to the
+   page at their boundary; form/gallery/picture/FAQ all pan-y. Tap and
+   keyboard advance; no touchend swipe handler competing with native. */
+@media(max-width:767px){
+ html{scroll-snap-type:y proximity}
+ .slide-body{overscroll-behavior-y:auto;overscroll-behavior-x:contain}
+ input,select,textarea,summary,img,figure,.gal-strip,.review-rail,.svc{touch-action:pan-x pan-y}
+ img{-webkit-user-drag:none;user-select:none}
+}
 </style></head>
 <body data-ax-tokens="v1" data-picture-stroke="v1" data-reviews-min7="v1">
 <header class="site-header"><a class="wordmark" href="#hero" aria-label="Home Renew 360 — back to home">Home Renew 360</a>
@@ -581,29 +591,8 @@ body .site-header,body.scrolled .site-header{background:transparent;backdrop-fil
     advance(1);
   });
   const pictureOrigin = (t) => !!t?.closest?.("img,picture,figure,.svc,.gal-strip figure,.review-rail figure");
-  let sx = 0, sy = 0, st = null;
-  addEventListener("touchstart", (e) => {
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = e.target;
-  }, { passive: true });
-  addEventListener("touchend", (e) => {
-    const dx = sx - e.changedTouches[0].clientX;
-    const dy = sy - e.changedTouches[0].clientY;
-    if (Math.abs(dy) < 48 || Math.abs(dx) > Math.abs(dy)) return;
-    if (Math.abs(dx) > Math.abs(dy) * 1.2 && st?.closest(".gal-strip,.review-rail,.svc-grid,.strip")) return;
-    if (pictureOrigin(st)) { go(cur + (dy > 0 ? 1 : -1)); return; } 
-    if (st?.closest(interactive)) return;
-    advance(dy > 0 ? 1 : -1);
-  }, { passive: true });
-  addEventListener("keydown", (e) => {
-    if (e.target.closest("input,select,textarea,[contenteditable]")) return;
-    if (["ArrowDown", "PageDown", " "].includes(e.key)) advance(1);
-    if (["ArrowUp", "PageUp"].includes(e.key)) advance(-1);
-  });
-  const io = new IntersectionObserver((es) => es.forEach((en) => {
-    if (en.isIntersecting) cur = slides.indexOf(en.target);
-  }), { threshold: 0.6 });
-  slides.forEach((s) => io.observe(s));
-  window.axAdvance = advance; window.axPictureOrigin = pictureOrigin;
+  /* Native swipe anywhere: no touchend advance fighting scroll. */
+  window.axPictureOrigin = pictureOrigin;
   window.axGoSlide = go;
 })();
 </script>
