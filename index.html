@@ -318,6 +318,12 @@ body.scrolled .wordmark{background:#00365A}
 .ledger a{font-size:15px}
 /* P1-4 select fit */
 #tools select.input{font-size:15px;padding-inline:10px 26px;text-overflow:ellipsis}
+/* Review height fix: slide-body flex children must not
+   shrink; overflow-x rail automatic min-height is 0, collapsed to 4px. */
+.slide-body>*{flex:0 0 auto}
+.review-rail{flex:0 0 auto;min-height:176px;align-items:stretch}
+.review{min-height:168px}
+.gal-strip{flex:0 0 auto}
 </style></head>
 <body data-ax-tokens="v1" data-picture-stroke="v1" data-reviews-min7="v1">
 <header class="site-header"><div class="wordmark">Home Renew 360</div>
@@ -340,6 +346,9 @@ body.scrolled .wordmark{background:#00365A}
 <section class="ppt-slide" id="proof" data-slide data-section-name="Proof" data-taste="452">
 <div class="slide-body"><p class="kicker">Proof, not promises</p><h2>752 neighbors <em>rated the work.</em></h2>
 <div class="stats"><div class="stat"><b>4.8</b><span>Google · 752 reviews</span></div><div class="stat"><b>4.7</b><span>Angi · 158 reviews</span></div><div class="stat"><b>5,000+</b><span>Jobs completed</span></div><div class="stat"><b>2010</b><span>Founded in Long Beach</span></div></div>
+<p class="kicker">8 verified reviews · swipe</p>
+<div class="review-rail" id="reviewRail" data-reviews-source="8" data-reviews-shipped="8"></div>
+<div class="rev-nav"><button type="button" id="revPrev" aria-label="Previous review">←</button><div class="dots" id="revDots"></div><span id="revCount" data-counter>1 / 8</span><button type="button" id="revNext" aria-label="Next review">→</button></div>
 <div class="ledger" data-authority>
 <a href="https://homeownerhenry.com/roofing/california/long-beach" target="_blank" rel="noopener">Google <small>4.8 · 752 · Verify ↗</small></a>
 <a href="https://www.angi.com/companylist/us/ca/long-beach/home-renew-360-reviews-1.htm" target="_blank" rel="noopener">Angi <small>4.7 · 158 · Verify ↗</small></a>
@@ -347,9 +356,6 @@ body.scrolled .wordmark{background:#00365A}
 <a href="https://www.bbb.org/us/ca/long-beach/profile/home-improvement/homerenew-360-1216-720408/customer-reviews" target="_blank" rel="noopener">BBB Reviews <small>Customer reviews · Verify ↗</small></a>
 <a href="https://www.prweb.com/releases/home-renew-360-named-to-qualified-remodeler-top-500-for-2023-301906194.html" target="_blank" rel="noopener">Qualified Remodeler <small>TOP 500 · 2023 · Verify ↗</small></a>
 </div>
-<p class="kicker">8 verified reviews · swipe</p>
-<div class="review-rail" id="reviewRail" data-reviews-source="8" data-reviews-shipped="8"></div>
-<div class="rev-nav"><button type="button" id="revPrev" aria-label="Previous review">←</button><div class="dots" id="revDots"></div><span id="revCount" data-counter>1 / 8</span><button type="button" id="revNext" aria-label="Next review">→</button></div>
 </div></section>
 
 <section class="ppt-slide" id="owners" data-slide data-section-name="Owners">
